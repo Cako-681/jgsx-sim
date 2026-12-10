@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "subject": "jgsx",
+  "title": "锉削平面：台虎钳装夹方料",
+  "desc": "推锉加压、回程不加压，观察锉削速度、行程和工件伸出高度对锉削的影响",
+  "speed": 5,
+  "camera": { "pos": [260, 360, 330], "target": [0, -10, 0] },
+  "params": [
+    { "key": "rate", "label": "锉削频率", "unit": "次/分", "min": 15, "max": 100, "step": 1, "value": 40 },
+    { "key": "stroke", "label": "锉削行程", "unit": "mm", "min": 40, "max": 240, "step": 5, "value": 180 },
+    { "key": "a", "label": "每次锉削量（为便于观察已放大）", "unit": "mm", "min": 0.005, "max": 0.1, "step": 0.005, "value": 0.03 },
+    { "key": "count", "label": "锉削次数", "unit": "次", "min": 10, "max": 150, "step": 1, "value": 60 },
+    { "key": "above", "label": "工件高出钳口", "unit": "mm", "min": 2, "max": 30, "step": 1, "value": 10 },
+    { "key": "grade", "label": "锉刀", "type": "select", "value": 1,
+      "options": [ { "label": "粗齿平锉（粗锉，余量大）", "value": 1 }, { "label": "中齿平锉", "value": 2 }, { "label": "细齿平锉（精锉）", "value": 3 } ] }
+  ],
+  "derived": [
+    { "key": "removed", "label": "预计锉去厚度", "unit": "mm", "expr": "a*count", "digits": 2 },
+    { "key": "tm", "label": "锉削时间", "unit": "s", "expr": "count*60/rate", "digits": 0 },
+    { "key": "use", "label": "锉刀全长利用率", "unit": "%", "expr": "stroke/250*100", "digits": 0 },
+    { "key": "H", "expr": "40", "show": false }
+  ],
+  "objects": [
+    { "id": "bench", "type": "workbench", "pos": [0, -147, 40], "length": 900, "width": 520, "height": 780 },
+    { "id": "vise", "type": "bench_vise", "pos": [0, 0, 0], "open": 30, "label": "台虎钳", "label_pos": [0, -40, -140] },
+    { "id": "work", "type": "square_bar", "size": [80, "{H}", 30], "material": "mild_steel", "pos": [0, "{above - H/2}", 0], "label": "工件（方料 30×40）", "label_pos": [0, 40, 60] },
+    { "id": "file", "type": "file_tool", "length": 250, "pos": [0, "{above}", 0], "label": "平锉", "label_pos": [130, 30, 0] }
+  ],
+  "actions": [
+    { "type": "reciprocate", "target": "file", "axis": "x", "stroke": "{stroke}", "rate": "{rate}", "count": "{count}",
+      "feed": [0, "{-a}", 0], "label": "推锉（加压）—回程（不加压）",
+      "cut": { "type": "file", "on": "work" } }
+  ],
+  "checks": [
+    { "when": "rate > 60", "level": "warn", "msg": "锉削速度过快（{rate} 次/分），一般控制在 30~60 次/分；推锉时加压、回程时不加压" },
+    { "when": "rate < 25", "level": "info", "msg": "锉削速度偏慢（{rate} 次/分），效率低" },
+    { "when": "above > 15", "level": "warn", "msg": "工件高出钳口 {above} mm，锉削时工件易振动、产生噪声，一般高出钳口 10 mm 左右为宜" },
+    { "when": "above < 5", "level": "warn", "msg": "工件高出钳口只有 {above} mm，锉刀容易锉到钳口" },
+    { "when": "use < 60", "level": "info", "msg": "锉削行程只用了锉刀长度的 {use|0}%，应尽量利用锉刀全长锉削，锉齿磨损均匀、效率高" },
+    { "when": "grade == 3 && a > 0.05", "level": "warn", "msg": "细齿锉每次锉削量不宜大，否则锉齿易被切屑堵塞，应先用粗齿锉去除大余量" },
+    { "when": "grade == 1 && a < 0.015", "level": "info", "msg": "余量很小时宜换用细齿锉精锉，表面更光整" },
+    { "when": "done", "level": "info", "msg": "锉削完成：用刀口直尺以透光法检查平面度，锉刀不能用嘴吹切屑，也不能用手摸锉削面" }
+  ]
+}

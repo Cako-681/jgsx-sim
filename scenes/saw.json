@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "subject": "jgsx",
+  "title": "手锯锯条料：锯条选择与锯削要点",
+  "desc": "台虎钳夹持扁钢条料，在钳口右侧锯断；调锯条齿数、条料厚度、锯缝位置看提示",
+  "speed": 20,
+  "camera": { "pos": [560, 330, -420], "target": [70, -10, 0] },
+  "params": [
+    { "key": "tpi", "label": "锯条齿数", "type": "select", "value": 18,
+      "options": [ { "label": "粗齿 14 齿/25 mm（软材料、厚料）", "value": 14 }, { "label": "中齿 18 齿/25 mm", "value": 18 },
+                   { "label": "细齿 24 齿/25 mm", "value": 24 }, { "label": "细齿 32 齿/25 mm（薄板、薄壁管）", "value": 32 } ] },
+    { "key": "W", "label": "条料厚度（锯削时锯齿接触长度）", "unit": "mm", "min": 2, "max": 20, "step": 1, "value": 10 },
+    { "key": "rate", "label": "锯削频率", "unit": "次/分", "min": 15, "max": 90, "step": 1, "value": 40 },
+    { "key": "stroke", "label": "锯削行程", "unit": "mm", "min": 80, "max": 280, "step": 5, "value": 220 },
+    { "key": "s", "label": "每次下锯量（为便于观察已放大）", "unit": "mm", "min": 0.05, "max": 0.5, "step": 0.01, "value": 0.15 },
+    { "key": "dist", "label": "锯缝离钳口距离", "unit": "mm", "min": 5, "max": 60, "step": 1, "value": 15 }
+  ],
+  "derived": [
+    { "key": "pitch", "label": "齿距 25.4/齿数", "unit": "mm", "expr": "25.4/tpi", "digits": 2 },
+    { "key": "teeth", "label": "同时工作齿数 ≈ 厚度/齿距", "unit": "个", "expr": "W/pitch", "digits": 1 },
+    { "key": "H", "label": "锯削高度（条料宽）", "unit": "mm", "expr": "30" },
+    { "key": "strokes", "label": "锯断需往复次数", "unit": "次", "expr": "ceil((H+1)/s)", "digits": 0 },
+    { "key": "tm", "label": "锯削时间", "unit": "s", "expr": "strokes*60/rate", "digits": 0 },
+    { "key": "use", "label": "锯条长度利用率", "unit": "%", "expr": "stroke/300*100", "digits": 0 },
+    { "key": "kx", "expr": "62.5 + dist", "show": false }
+  ],
+  "objects": [
+    { "id": "bench", "type": "workbench", "pos": [40, -147, 40], "length": 900, "width": 520, "height": 780 },
+    { "id": "vise", "type": "bench_vise", "pos": [0, 0, 0], "open": "{W}", "label": "台虎钳", "label_pos": [0, -40, -140] },
+    { "id": "bar", "type": "flat_bar", "size": [260, "{H}", "{W}"], "material": "mild_steel", "pos": [70, "{15 - H/2}", 0], "label": "条料（扁钢）", "label_pos": [170, 30, 0] },
+    { "id": "saw", "type": "hacksaw", "length": 300, "kerf": 1.0, "rot": [0, 90, 0], "pos": ["{kx}", 15, 0], "label": "手锯", "label_pos": [0, 120, 0] },
+    { "id": "mark", "type": "line", "points": [["{kx}", 15.3, -20], ["{kx}", 15.3, 20]], "color": "#d63a32", "dashed": true }
+  ],
+  "actions": [
+    { "type": "reciprocate", "target": "saw", "axis": "z", "stroke": "{stroke}", "rate": "{rate}", "count": "{strokes}",
+      "feed": [0, "{-s}", 0], "label": "推锯切削（加压）—回程（不加压）",
+      "cut": { "type": "saw", "on": "bar" } }
+  ],
+  "checks": [
+    { "when": "teeth < 3", "level": "warn", "msg": "同时参与锯削的齿数只有 {teeth|1} 个（少于 3 个），锯齿容易崩落。锯薄料应换细齿锯条，或把工件斜着夹持增加接触长度" },
+    { "when": "tpi >= 24 && W >= 15", "level": "info", "msg": "厚料用细齿锯条，容屑空间小，锯屑易堵塞齿间，可改用粗齿或中齿锯条" },
+    { "when": "rate > 60", "level": "warn", "msg": "锯削速度过快（{rate} 次/分），锯条易发热磨损，一般以每分钟 40 次左右为宜，锯硬材料还要慢些" },
+    { "when": "dist > 20", "level": "warn", "msg": "锯缝离钳口 {dist} mm，过远时工件颤动，一般不超过 20 mm" },
+    { "when": "use < 66", "level": "info", "msg": "锯削行程只用了锯条长度的 {use|0}%，应不小于锯条长度的 2/3，使锯齿磨损均匀" },
+    { "when": "s > 0.3", "level": "warn", "msg": "下锯压力过大，锯条易折断、锯缝歪斜" },
+    { "when": "bar_cut > H - 3 && !done", "level": "info", "msg": "快锯断了：压力要减小、速度放慢，并用左手扶住将断开的部分，防止落下伤脚" },
+    { "when": "1", "level": "info", "msg": "起锯：用左手拇指靠住锯条定位，起锯角约 15°，行程短、压力小" }
+  ]
+}

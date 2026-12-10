@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "subject": "jgsx",
+  "title": "数控车床：车端面、外圆和台阶（教材 8.7 例程）",
+  "desc": "金工实习教材图 8-54 例程，补全了选刀、主轴、进给和程序结束指令；可修改程序观察刀路与报警",
+  "speed": 5,
+  "camera": { "pos": [140, 430, 250], "target": [-35, -10, -40] },
+  "params": [
+    { "key": "prog", "label": "数控程序（X 为直径值）", "type": "gcode",
+      "hint": "教材原程序只有 N01~N07（未写 M03/S/F/M30），这里按规范补全；可删掉 M03 或把 N03 改成 G00 X0 Z-5 试试报警",
+      "value": "O0001 (教材图8-54 例程，补全 T/M/S/F)\nN01 G50 X100 Z10 ;坐标设定\nN02 T0101 M03 S600 ;补：选刀，主轴正转\nN03 G00 X0 Z2 ;刀尖从P0到P1，快速\nN04 G01 Z0 F0.2 ;直线插补，切入（补F）\nN05 X60 ;车端面\nN06 Z-50 ;车外圆\nN07 X80 ;车台阶\nN08 G00 X100 Z10 ;回到起始位置\nN09 M05 ;补：主轴停\nN10 M30 ;补：程序结束" },
+    { "key": "D", "label": "毛坯直径", "unit": "mm", "min": 60, "max": 100, "step": 1, "value": 80 },
+    { "key": "out", "label": "毛坯伸出卡爪长度", "unit": "mm", "min": 30, "max": 150, "step": 1, "value": 70 },
+    { "key": "face", "label": "端面加工余量", "unit": "mm", "min": 0, "max": 3, "step": 0.1, "value": 0 },
+    { "key": "ap", "label": "允许最大背吃刀量（单刀切削层厚度）", "unit": "mm", "min": 0.5, "max": 12, "step": 0.5, "value": 3 },
+    { "key": "rapid", "label": "G00 快移速度（仿真显示）", "unit": "mm/min", "min": 500, "max": 6000, "step": 100, "value": 2000 }
+  ],
+  "derived": [
+    { "key": "L", "label": "毛坯总长", "unit": "mm", "expr": "out + face + 30", "digits": 1 },
+    { "key": "jawZ", "label": "卡爪前端位置 Z", "unit": "mm", "expr": "-out", "digits": 1 },
+    { "key": "vc", "label": "S600 时外圆切削速度", "unit": "m/min", "expr": "PI*D*600/1000", "digits": 0 }
+  ],
+  "objects": [
+    { "id": "chuck", "type": "lathe_chuck", "dia": 170, "grip": "{D}", "jaw": 26, "pos": ["{-out - 26}", 0, 0], "bed_len": 600, "label": "三爪卡盘", "label_pos": [0, 120, 0] },
+    { "id": "stock", "type": "bar", "dia": "{D}", "length": "{L}", "material": "carbon_steel", "pos": ["{face - L/2}", 0, 0], "label": "毛坯 Φ{D}", "label_pos": [0, 65, 0] },
+    { "id": "tool", "type": "turning_tool", "toward": [0, 0, 1], "pos": [10, 0, -50], "label": "外圆车刀 T01", "label_pos": [20, 60, -60] },
+    { "id": "o_mark", "type": "text", "text": "O 工件原点", "size": 7, "pos": [6, 52, 0] },
+    { "id": "z_axis", "type": "arrow", "from": [3, 0, 0], "to": [70, 0, 0], "color": "#2f8f5b", "radius": 0.9, "text": "+Z", "size": 7 },
+    { "id": "x_axis", "type": "arrow", "from": [3, 0, 0], "to": [3, 0, -75], "color": "#c2410c", "radius": 0.9, "text": "+X", "size": 7 }
+  ],
+  "actions": [
+    { "type": "gcode_path", "tool": "tool", "stock": "stock", "chuck": "chuck", "program": "{prog}",
+      "origin": [0, 0, 0], "z_dir": "x", "x_dir": "-z", "start": [100, 10], "rapid": "{rapid}", "ap_max": "{ap}" }
+  ],
+  "checks": [
+    { "when": "out > 3*D", "level": "warn", "msg": "毛坯伸出长度 {out} mm 超过直径的 3 倍，切削时工件易振动、让刀，应用尾座顶尖支承" },
+    { "when": "out < 55", "level": "info", "msg": "伸出长度只有 {out} mm，车 Z-50 外圆时刀具会靠近卡爪（卡爪前端在 Z{jawZ}），注意防撞" },
+    { "when": "1", "level": "info", "msg": "安全：装夹后立即取下卡盘扳手；首件应单段运行、降低快移倍率，确认刀路后再自动运行" }
+  ]
+}

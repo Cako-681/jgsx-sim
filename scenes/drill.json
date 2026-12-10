@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "subject": "jgsx",
+  "title": "台钻钻通孔：切削速度与进给",
+  "desc": "平口钳装夹板料，在台钻上用麻花钻钻通孔；调转速、钻头直径看切削速度是否超限",
+  "speed": 2,
+  "camera": { "pos": [330, 330, 480], "target": [0, 95, 0] },
+  "params": [
+    { "key": "d", "label": "钻头直径", "unit": "mm", "min": 3, "max": 20, "step": 0.5, "value": 10 },
+    { "key": "n", "label": "主轴转速", "unit": "r/min", "min": 200, "max": 3000, "step": 10, "value": 800 },
+    { "key": "f", "label": "进给量", "unit": "mm/r", "min": 0.05, "max": 0.5, "step": 0.01, "value": 0.15 },
+    { "key": "t", "label": "板厚", "unit": "mm", "min": 4, "max": 30, "step": 1, "value": 12 },
+    { "key": "vmax", "label": "工件材料（高速钢钻头推荐切削速度上限）", "type": "select", "value": 30,
+      "options": [
+        { "label": "低碳钢 Q235（≤30 m/min）", "value": 30 },
+        { "label": "45 钢（≤20 m/min）", "value": 20 },
+        { "label": "灰铸铁 HT200（≤25 m/min）", "value": 25 },
+        { "label": "铝合金（≤60 m/min）", "value": 60 }
+      ] },
+    { "key": "coolant", "label": "加注切削液", "type": "bool", "value": 1 }
+  ],
+  "derived": [
+    { "key": "v", "label": "切削速度 v = πdn/1000", "unit": "m/min", "expr": "PI*d*n/1000", "digits": 1 },
+    { "key": "vf", "label": "进给速度 vf = f·n", "unit": "mm/min", "expr": "f*n", "digits": 0 },
+    { "key": "n_rec", "label": "推荐最高转速", "unit": "r/min", "expr": "vmax*1000/(PI*d)", "digits": 0 },
+    { "key": "depth", "label": "钻削行程（板厚+钻尖）", "unit": "mm", "expr": "t + 0.3*d + 2", "digits": 1 },
+    { "key": "tm", "label": "钻削时间", "unit": "s", "expr": "depth / vf * 60", "digits": 1 },
+    { "key": "top", "expr": "100", "show": false }
+  ],
+  "objects": [
+    { "id": "press", "type": "drill_press", "pos": [0, 0, 0], "head_h": 300, "label": "台钻" },
+    { "id": "vise", "type": "machine_vise", "pos": [0, 95, 0], "open": 60, "seat": "{5 - t}", "label": "平口钳" },
+    { "id": "plate", "type": "plate", "size": [110, "{t}", 60], "material": "mild_steel", "pos": [0, "{top - t/2}", 0], "label": "工件（板料）", "label_pos": [80, 40, 0] },
+    { "id": "drill", "type": "twist_drill", "dia": "{d}", "pos": [0, 160, 0], "label": "麻花钻 Φ{d}", "label_pos": [-70, 110, 0] }
+  ],
+  "actions": [
+    { "type": "spin", "target": "drill", "rpm": "{n}" },
+    { "type": "feed", "target": "drill", "to": [0, "{top + 6}", 0], "duration": 1.2, "label": "钻头快速接近工件" },
+    { "type": "feed", "target": "drill", "to": [0, "{top - depth}", 0], "speed": "{vf}", "label": "钻削进给（f={f} mm/r）",
+      "cut": { "type": "drill", "on": "plate" } },
+    { "type": "feed", "target": "drill", "to": [0, 160, 0], "duration": 1.5, "label": "退刀" }
+  ],
+  "checks": [
+    { "when": "v > vmax", "level": "error", "msg": "切削速度 {v|1} m/min 超过该材料推荐上限 {vmax} m/min，钻头会过热烧损。Φ{d} 钻头建议转速 ≤ {n_rec|0} r/min" },
+    { "when": "v < 0.35*vmax", "level": "info", "msg": "切削速度只有 {v|1} m/min，效率偏低，可适当提高转速" },
+    { "when": "f > 0.3 || (d < 6 && f > 0.15)", "level": "warn", "msg": "进给量 {f} mm/r 对 Φ{d} 钻头偏大，容易折断钻头；台钻钻孔一般取 0.1~0.3 mm/r，小钻头取小值" },
+    { "when": "d > 13", "level": "warn", "msg": "台钻一般用于钻 Φ13 mm 以下的孔，Φ{d} 的孔宜在立式钻床上钻，或先钻小孔再扩孔" },
+    { "when": "!coolant && vmax != 25", "level": "warn", "msg": "钻钢件、铝件应加注切削液（冷却润滑），否则钻头易磨损、孔壁粗糙" },
+    { "when": "plate_cut > t - 2 && plate_cut < t + 0.3*d && !done", "level": "info", "msg": "即将钻通：应减小进给力，防止钻头被工件“咬住”或折断" },
+    { "when": "1", "level": "info", "msg": "安全：钻孔时严禁戴手套，工件必须夹紧，不能用手直接扶持小工件" }
+  ]
+}

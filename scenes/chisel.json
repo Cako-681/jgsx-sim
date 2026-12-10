@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "subject": "jgsx",
+  "title": "錾削平面：錾子角度（积木拼装场景）",
+  "desc": "元件库没有錾子和手锤，本场景用 extrude/cylinder/box/文字/箭头/折线积木拼成；调楔角、后角观察提示",
+  "speed": 2,
+  "camera": { "pos": [-60, 230, 720], "target": [-110, 70, 0] },
+  "params": [
+    { "key": "mat", "label": "工件材料", "type": "select", "value": 1,
+      "options": [ { "label": "一般钢件（楔角 50°~60°）", "value": 1 }, { "label": "铸铁、硬钢（楔角 60°~70°）", "value": 2 }, { "label": "铜、铝（楔角 30°~50°）", "value": 3 } ] },
+    { "key": "beta", "label": "楔角 β", "unit": "°", "min": 25, "max": 75, "step": 1, "value": 60 },
+    { "key": "alpha", "label": "后角 α₀（錾子与已加工面夹角）", "unit": "°", "min": 1, "max": 15, "step": 0.5, "value": 6 },
+    { "key": "depth", "label": "每次錾削量", "unit": "mm", "min": 0.3, "max": 3, "step": 0.1, "value": 1 },
+    { "key": "rate", "label": "锤击频率", "unit": "次/分", "min": 20, "max": 80, "step": 1, "value": 40 },
+    { "key": "count", "label": "锤击次数", "unit": "次", "min": 5, "max": 40, "step": 1, "value": 16 }
+  ],
+  "derived": [
+    { "key": "gamma", "label": "前角 γ₀ = 90° − β − α₀", "unit": "°", "expr": "90 - beta - alpha", "digits": 1 },
+    { "key": "phi", "label": "錾子轴线与工件表面夹角", "unit": "°", "expr": "alpha + beta/2", "digits": 1 },
+    { "key": "tm", "label": "錾削时间", "unit": "s", "expr": "count*60/rate", "digits": 0 },
+    { "key": "wl", "expr": "8/tand(beta/2)", "show": false },
+    { "key": "y0", "expr": "8 - depth", "show": false }
+  ],
+  "objects": [
+    { "id": "vise", "type": "bench_vise", "pos": [0, 0, 0], "open": 20, "label": "台虎钳", "label_pos": [90, -40, 0] },
+    { "id": "work", "type": "block", "size": [100, 40, 20], "material": "mild_steel", "pos": [0, -12, 0] },
+    { "id": "cutline", "type": "line", "points": [[-50, "{y0}", 10.3], [50, "{y0}", 10.3]], "color": "#d63a32", "dashed": true },
+    { "id": "chisel", "type": "extrude", "name": "扁錾", "material": "tool_steel", "depth": 18,
+      "points": [[0, 0], ["{wl}", 8], [175, 8], [182, 6], [182, -6], [175, -8], ["{wl}", -8]],
+      "pos": [-35, "{y0}", 0], "rot": [0, 0, "{180 - phi}"] },
+    { "id": "chisel_head", "type": "cylinder", "attach": "chisel", "axis": "x", "r": 8.5, "r2": 7, "h": 10, "material": "steel", "pos": [187, 0, 0] },
+    { "id": "grip", "type": "box", "attach": "chisel", "size": [70, 18, 20], "color": "#c4573a", "opacity": 0.9, "pos": [120, 0, 0], "label": "扁錾（握持处）", "label_pos": [0, 40, 0] },
+    { "id": "hammer", "type": "cylinder", "attach": "chisel", "axis": "x", "r": 14, "h": 50, "material": "steel", "pos": [247, 0, 0] },
+    { "id": "handle", "type": "box", "attach": "hammer", "size": [14, 170, 22], "material": "wood", "pos": [0, -95, 0], "label": "手锤", "label_pos": [0, -190, 0] },
+    { "id": "ref", "type": "line", "points": [[-35, "{y0}", 12], [-110, "{y0}", 12]], "color": "#6b7684", "dashed": true },
+    { "id": "arc_a", "type": "line", "color": "#c2410c",
+      "points": [
+        ["{-35 + 60*cosd(180)}", "{y0 + 60*sind(180)}", 12],
+        ["{-35 + 60*cosd(180 - alpha/4)}", "{y0 + 60*sind(180 - alpha/4)}", 12],
+        ["{-35 + 60*cosd(180 - alpha/2)}", "{y0 + 60*sind(180 - alpha/2)}", 12],
+        ["{-35 + 60*cosd(180 - 3*alpha/4)}", "{y0 + 60*sind(180 - 3*alpha/4)}", 12],
+        ["{-35 + 60*cosd(180 - alpha)}", "{y0 + 60*sind(180 - alpha)}", 12] ] },
+    { "id": "t_alpha", "type": "text", "text": "后角 α₀ = {alpha}°", "size": 7, "color": "#c2410c", "pos": [-130, "{y0 + 8}", 12] },
+    { "id": "t_beta", "type": "text", "text": "楔角 β = {beta}°\n前角 γ₀ = {gamma|1}°", "size": 7, "color": "#1c6dd0", "pos": [-95, 95, 12] },
+    { "id": "feed_arrow", "type": "arrow", "from": [-20, 40, 30], "to": [45, 40, 30], "color": "#2f8f5b", "radius": 1.2, "text": "錾削方向", "size": 7 }
+  ],
+  "actions": [
+    { "type": "feed", "target": "chisel", "to": [35, "{y0}", 0], "duration": "{count*60/rate}", "label": "錾子沿錾削线前进" },
+    { "type": "reciprocate", "with": "prev", "target": "hammer", "axis": "x", "stroke": 60, "rate": "{rate}", "count": "{count}", "label": "手锤锤击錾子头部" }
+  ],
+  "checks": [
+    { "when": "alpha > 8", "level": "warn", "msg": "后角 {alpha}° 过大，錾子容易扎入工件，錾削层越来越深" },
+    { "when": "alpha < 5", "level": "warn", "msg": "后角 {alpha}° 过小，錾子容易从工件表面滑出，錾不进去" },
+    { "when": "mat == 1 && (beta < 50 || beta > 60)", "level": "warn", "msg": "錾削一般钢件楔角宜取 50°~60°，当前 {beta}°" },
+    { "when": "mat == 2 && (beta < 60 || beta > 70)", "level": "warn", "msg": "錾削铸铁、硬钢楔角宜取 60°~70°，当前 {beta}°（太小易崩刃）" },
+    { "when": "mat == 3 && (beta < 30 || beta > 50)", "level": "warn", "msg": "錾削铜、铝等软材料楔角宜取 30°~50°，当前 {beta}°" },
+    { "when": "depth > 2", "level": "warn", "msg": "每次錾削量 {depth} mm 偏大，一般取 0.5~2 mm" },
+    { "when": "rate > 60", "level": "info", "msg": "锤击过快不易控制錾子角度，挥锤要稳、准、有节奏" },
+    { "when": "progress > 0.75", "level": "info", "msg": "錾到距尽头约 10 mm 时应调头錾去余下部分，防止工件边缘崩裂" },
+    { "when": "1", "level": "info", "msg": "安全：眼睛注视錾刃而不是錾子头部；錾子头部有毛刺要及时磨掉，对面不能站人" }
+  ]
+}

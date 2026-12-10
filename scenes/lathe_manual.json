@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "subject": "jgsx",
+  "title": "普通车床车外圆：切削用量三要素",
+  "desc": "三爪卡盘装夹圆棒料，外圆车刀手动对刀后纵向走刀车外圆；调背吃刀量、进给量和转速，看切削速度、切削力和报警",
+  "speed": 5,
+  "camera": { "pos": [140, 430, 250], "target": [-35, -10, -40] },
+  "params": [
+    { "key": "D", "label": "毛坯直径", "unit": "mm", "min": 30, "max": 80, "step": 1, "value": 50 },
+    { "key": "ap", "label": "背吃刀量 ap", "unit": "mm", "min": 0.1, "max": 6, "step": 0.1, "value": 1.5 },
+    { "key": "f", "label": "进给量 f", "unit": "mm/r", "min": 0.05, "max": 1, "step": 0.01, "value": 0.2 },
+    { "key": "n", "label": "主轴转速", "unit": "r/min", "min": 50, "max": 1500, "step": 10, "value": 150 },
+    { "key": "vmax", "label": "车刀与工件材料（推荐切削速度上限）", "type": "select", "value": 30,
+      "options": [
+        { "label": "高速钢车刀车钢件（≤30 m/min）", "value": 30 },
+        { "label": "硬质合金车刀车钢件（≤120 m/min）", "value": 120 },
+        { "label": "硬质合金车刀车铸铁（≤80 m/min）", "value": 80 }
+      ] }
+  ],
+  "derived": [
+    { "key": "vc", "label": "切削速度 vc = πDn/1000", "unit": "m/min", "expr": "PI*D*n/1000", "digits": 1 },
+    { "key": "vf", "label": "进给速度 vf = f·n", "unit": "mm/min", "expr": "f*n", "digits": 0 },
+    { "key": "d1", "label": "车后直径 D − 2ap", "unit": "mm", "expr": "D - 2*ap", "digits": 1 },
+    { "key": "Fc", "label": "主切削力估算 Fc ≈ 2000·ap·f", "unit": "N", "expr": "2000*ap*f", "digits": 0 },
+    { "key": "Lc", "label": "车削长度", "unit": "mm", "expr": "50", "digits": 0 },
+    { "key": "tm", "label": "走刀时间", "unit": "s", "expr": "Lc / vf * 60", "digits": 1 },
+    { "key": "out", "expr": "80", "show": false },
+    { "key": "L", "expr": "out + 30", "show": false },
+    { "key": "r1", "expr": "D/2 - ap", "show": false },
+    { "key": "safe", "expr": "D/2 + 12", "show": false }
+  ],
+  "objects": [
+    { "id": "chuck", "type": "lathe_chuck", "dia": 170, "grip": "{D}", "jaw": 26, "pos": ["{-out - 26}", 0, 0], "bed_len": 600, "label": "三爪卡盘", "label_pos": [0, 120, 0] },
+    { "id": "stock", "type": "bar", "dia": "{D}", "length": "{L}", "material": "carbon_steel", "pos": ["{-L/2}", 0, 0], "label": "工件 Φ{D}", "label_pos": [0, 60, 0] },
+    { "id": "tool", "type": "turning_tool", "toward": [0, 0, 1], "pos": [20, 0, "{-safe}"], "label": "外圆车刀", "label_pos": [20, 60, -60] },
+    { "id": "feed_arrow", "type": "arrow", "from": [5, "{D/2 + 18}", 0], "to": [-35, "{D/2 + 18}", 0], "color": "#2f8f5b", "radius": 0.8, "text": "进给方向", "size": 7 }
+  ],
+  "actions": [
+    { "type": "spin", "target": "chuck", "rpm": "{n}" },
+    { "type": "spin", "target": "stock", "rpm": "{n}" },
+    { "type": "feed", "target": "tool", "to": [3, 0, "{-safe}"], "duration": 1, "label": "车刀移到端面外 3 mm" },
+    { "type": "feed", "target": "tool", "to": [3, 0, "{-r1}"], "duration": 1, "label": "横向进刀，调好背吃刀量 ap={ap} mm" },
+    { "type": "feed", "target": "tool", "to": ["{-Lc}", 0, "{-r1}"], "speed": "{vf}", "label": "纵向走刀车外圆（f={f} mm/r）", "cut": { "type": "lathe", "on": "stock" } },
+    { "type": "feed", "target": "tool", "to": ["{-Lc}", 0, "{-safe}"], "duration": 1, "label": "横向退刀" },
+    { "type": "feed", "target": "tool", "to": [20, 0, "{-safe}"], "duration": 1.5, "label": "纵向退回起点" }
+  ],
+  "checks": [
+    { "when": "vc > vmax", "level": "error", "msg": "切削速度 {vc|1} m/min 超过推荐上限 {vmax} m/min，车刀会很快磨损；Φ{D} 工件建议转速 ≤ {vmax*1000/(PI*D)|0} r/min" },
+    { "when": "ap > 3 && vmax <= 30", "level": "warn", "msg": "高速钢车刀背吃刀量 {ap} mm 偏大，余量多时应分几刀车削" },
+    { "when": "f > 0.5", "level": "warn", "msg": "进给量 {f} mm/r 偏大，已加工表面会留下明显刀纹，切削力也大；粗车常取 0.2~0.5，精车取更小值" },
+    { "when": "Fc > 1500", "level": "warn", "msg": "切削力约 {Fc|0} N，偏大：机床易“闷车”、工件易振动，应减小背吃刀量或进给量" },
+    { "when": "ap < 0.3 && f < 0.15", "level": "info", "msg": "背吃刀量和进给量都很小，属于精车用量：表面质量好，但效率低" },
+    { "when": "done", "level": "info", "msg": "车削完成：外圆由 Φ{D} 车到 Φ{d1|1}（直径减少 2ap）" },
+    { "when": "1", "level": "info", "msg": "安全：装夹后立即取下卡盘扳手；操作时不准戴手套，工件转动时不准测量或用手触摸" }
+  ]
+}
